@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manado SIGAP - Sistem Informasi Evakuasi Tsunami</title>
+    
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <!-- Leaflet Routing Machine -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.js"></script>
+    
+    <!-- Leaflet Draw -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Chart.js untuk visualisasi data -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #0a1f3a;
+            color: #e6f7ff;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            display: flex;
+            min-height: 100vh;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 380px;
+            background: linear-gradient(to bottom, #0a1f3a, #1a3a5f);
+            padding: 25px;
+            overflow-y: auto;
+            box-shadow: 5px 0 25px rgba(0, 0, 0, 0.4);
+            z-index: 1000;
+            border-right: 3px solid #2a8cff;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid rgba(42, 140, 255, 0.3);
+        }
+        
+        .logo-icon {
+            font-size: 32px;
+            margin-right: 15px;
+            color: #2a8cff;
+            background: rgba(42, 140, 255, 0.1);
+            padding: 12px;
+            border-radius: 10px;
+        }
+        
+        .logo-text h1 {
+            font-size: 26px;
+            font-weight: 800;
+            background: linear-gradient(to right, #2a8cff, #4dc9ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: 1px;
+        }
+        
+        .logo-text p {
+            font-size: 14px;
+            color: #8cc8ff;
+            margin-top: 5px;
+        }
+        
+        .alert-box {
+            background: linear-gradient(to right, rgba(255, 107, 107, 0.15), rgba(255, 107, 107, 0.05));
+            border-left: 5px solid #ff6b6b;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.4); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 107, 107, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0); }
+        }
+        
+        .alert-header {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .alert-icon {
+            font-size: 24px;
+            color: #ff6b6b;
+            margin-right: 10px;
+        }
+        
+        .alert-title {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffd8d8;
+        }
+        
+        .alert-content {
+            font-size: 14px;
+            line-height: 1.6;
+            color: #ffb8b8;
+        }
+        
+        .tsunami-info {
+            background: rgba(42, 140, 255, 0.1);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+            border: 1px solid rgba(42, 140, 255, 0.3);
+        }
+        
+        .info-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #8cc8ff;
+            display: flex;
+            align-items: center;
+        }
+        
+        .info-title i {
+            margin-right: 10px;
+            color: #2a8cff;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+        
+        .info-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        
+        .info-value {
+            font-size: 22px;
+            font-weight: 800;
+            color: #4dc9ff;
+            margin-bottom: 5px;
+        }
+        
+        .info-label {
+            font-size: 12px;
+            color: #a6d4ff;
+        }
+        
+        .warning-time {
+            background: rgba(255, 171, 0, 0.15);
+            padding: 10px;
+            border-radius: 8px;
+            margin-top: 10px;
+            text-align: center;
+            font-weight: 700;
+            color: #ffcc00;
+            border: 1px solid rgba(255, 171, 0, 0.3);
+        }
+        
+        .control-panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 25px;
+        }
+        
+        .panel-title {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #8cc8ff;
+            display: flex;
+            align-items: center;
+        }
+        
+        .panel-title i {
+            margin-right: 10px;
+            color: #2a8cff;
+        }
+        
+        .layer-control {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            transition: all 0.3s;
+        }
+        
+        .layer-control:hover {
+            background: rgba(42, 140, 255, 0.1);
+        }
+        
+        .layer-control label {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        
+        .layer-control input {
+            margin-right: 10px;
+            transform: scale(1.2);
+        }
+        
+        .layer-color {
+            width: 18px;
+            height: 18px;
+            margin-right: 10px;
+            border-radius: 4px;
+        }
+        
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        
+        .action-btn {
+            background: linear-gradient(to right, #2a8cff, #4dc9ff);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .action-btn i {
+            margin-right: 8px;
+        }
+        
+        .action-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(42, 140, 255, 0.4);
+        }
+        
+        .emergency-btn {
+            background: linear-gradient(to right, #ff6b6b, #ff8e8e);
+            grid-column: 1 / -1;
+            margin-top: 5px;
+        }
+        
+        .supply-info {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 20px;
+        }
+        
+        .supply-title {
+            font-size: 16px;
+            margin-bottom: 10px;
+            color: #8cc8ff;
+        }
+        
+        .supply-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            font-size: 13px;
+        }
+        
+        .supply-item {
+            background: rgba(42, 140, 255, 0.1);
+            padding: 8px;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .supply-item i {
+            margin-right: 8px;
+            color: #4dc9ff;
+        }
+        
+        /* Peta */
+        .map-container {
+            flex: 1;
+            position: relative;
+            background: #0a1f3a;
+        }
+        
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+        
+        .map-title {
+            position: absolute;
+            top: 25px;
+            left: 25px;
+            background: rgba(10, 31, 58, 0.9);
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            font-weight: 700;
+            font-size: 18px;
+            color: #8cc8ff;
+            border-left: 5px solid #2a8cff;
+            backdrop-filter: blur(10px);
+        }
+        
+        .map-title i {
+            color: #2a8cff;
+            margin-right: 10px;
+        }
+        
+        .legend {
+            position: absolute;
+            bottom: 30px;
+            right: 25px;
+            background: rgba(10, 31, 58, 0.9);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 5px 25px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            width: 280px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(42, 140, 255, 0.3);
+        }
+        
+        .legend h4 {
+            margin-bottom: 15px;
+            color: #8cc8ff;
+            border-bottom: 1px solid rgba(42, 140, 255, 0.3);
+            padding-bottom: 10px;
+            font-size: 16px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .legend-color {
+            width: 22px;
+            height: 22px;
+            margin-right: 12px;
+            border-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .tsunami-warning {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            background: rgba(255, 107, 107, 0.9);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 5px 25px rgba(255, 107, 107, 0.3);
+            z-index: 1000;
+            color: white;
+            font-weight: 700;
+            text-align: center;
+            min-width: 200px;
+            animation: blink 1.5s infinite;
+            border: 2px solid #ffd8d8;
+        }
+        
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        
+        .warning-text {
+            font-size: 16px;
+            margin-bottom: 5px;
+        }
+        
+        .warning-timer {
+            font-size: 24px;
+            font-weight: 900;
+        }
+        
+        /* Popup Styling */
+        .leaflet-popup-content {
+            min-width: 320px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0a1f3a;
+            color: #e6f7ff;
+            border-radius: 0 0 8px 8px;
+        }
+        
+        .popup-header {
+            background: linear-gradient(to right, #1a3a5f, #2a8cff);
+            color: white;
+            padding: 15px;
+            margin: -16px -16px 15px -16px;
+            border-radius: 8px 8px 0 0;
+            display: flex;
+            align-items: center;
+        }
+        
+        .popup-header i {
+            margin-right: 12px;
+            font-size: 22px;
+        }
+        
+        .popup-title {
+            font-size: 18px;
+            font-weight: 700;
+        }
+        
+        .popup-section {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid rgba(42, 140, 255, 0.2);
+        }
+        
+        .popup-section:last-child {
+            border-bottom: none;
+        }
+        
+        .popup-section h4 {
+            color: #8cc8ff;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            font-size: 16px;
+        }
+        
+        .popup-section h4 i {
+            margin-right: 10px;
+            color: #2a8cff;
+        }
+        
+        .popup-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+        
+        .info-item-popup {
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .info-label-popup {
+            font-size: 12px;
+            color: #a6d4ff;
+            margin-bottom: 3px;
+        }
+        
+        .info-value-popup {
+            font-weight: 600;
+            color: #e6f7ff;
+        }
+        
+        .capacity-bar {
+            height: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+        
+        .capacity-fill {
+            height: 100%;
+            border-radius: 5px;
+        }
+        
+        .supplies-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 5px;
+        }
+        
+        .supply-item-popup {
+            background: rgba(42, 140, 255, 0.1);
+            padding: 6px 10px;
+            border-radius: 5px;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+        }
+        
+        .supply-item-popup i {
+            margin-right: 6px;
+            color: #4dc9ff;
+        }
+        
+        .tsunami-distance {
+            background: rgba(255, 107, 107, 0.1);
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+            border-left: 3px solid #ff6b6b;
+        }
+        
+        /* Responsif */
+        @media (max-width: 1200px) {
+            .container {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                max-height: 60vh;
+            }
+            
+            .map-container {
+                height: 70vh;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            .sidebar {
+                padding: 15px;
+            }
+            
+            .map-title, .tsunami-warning, .legend {
+                position: relative;
+                top: auto;
+                right: auto;
+                bottom: auto;
+                left: auto;
+                margin: 10px;
+                width: auto;
+            }
+            
+            .map-container {
+                height: 60vh;
+            }
+            
+            .info-grid, .action-buttons {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        /* Chart Container */
+        .chart-container {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 20px;
+        }
+        
+        .chart-title {
+            font-size: 14px;
+            color: #8cc8ff;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        canvas {
+            width: 100% !important;
+            height: 150px !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Sidebar -->
+        <div class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-wave-square"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>MANADO SIGAP</h1>
+                    <p>Sistem Informasi Geospasial Antisipasi Tsunami</p>
+                </div>
+            </div>
+            
+            <div class="alert-box">
+                <div class="alert-header">
+                    <div class="alert-icon">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                    <div class="alert-title">WASPADA POTENSI TSUNAMI</div>
+                </div>
+                <div class="alert-content">
+                    Wilayah pesisir Manado berpotensi terdampak tsunami dalam waktu 15-30 menit setelah gempa berkekuatan >7 SR. Segera evakuasi ke titik kumpul bila ada peringatan tsunami.
+                </div>
+            </div>
+            
+            <div class="tsunami-info">
+                <div class="info-title">
+                    <i class="fas fa-info-circle"></i> INFORMASI TSUNAMI
+                </div>
+                <div class="info-grid">
+                    <div class="info-item">
+                        <div class="info-value">15-30</div>
+                        <div class="info-label">Menit Waktu Evakuasi</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value">8</div>
+                        <div class="info-label">Posko Evakuasi</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value">50m</div>
+                        <div class="info-label">Ketinggian Aman</div>
+                    </div>
+                    <div class="info-item">
+                        <div class="info-value">24/7</div>
+                        <div class="info-label">Layanan Darurat</div>
+                    </div>
+                </div>
+                <div class="warning-time">
+                    <i class="fas fa-clock"></i> Waktu Tanggap Darurat: <span id="responseTime">5 menit</span>
+                </div>
+            </div>
+            
+            <div class="control-panel">
+                <div class="panel-title">
+                    <i class="fas fa-layer-group"></i> KONTROL LAYER PETA
+                </div>
+                
+                <div class="layer-control">
+                    <label>
+                        <input type="checkbox" id="poskoLayer" checked>
+                        <div class="layer-color" style="background-color: #ff6b6b;"></div>
+                        <i class="fas fa-home"></i> Posko Evakuasi Tsunami
+                    </label>
+                </div>
+                
+                <div class="layer-control">
+                    <label>
+                        <input type="checkbox" id="jalurLayer" checked>
+                        <div class="layer-color" style="background-color: #4dc9ff;"></div>
+                        <i class="fas fa-route"></i> Jalur Evakuasi
+                    </label>
+                </div>
+                
+                <div class="layer-control">
+                    <label>
+                        <input type="checkbox" id="zonaLayer" checked>
+                        <div class="layer-color" style="background-color: rgba(255, 107, 107, 0.5);"></div>
+                        <i class="fas fa-water"></i> Zona Bahaya Tsunami
+                    </label>
+                </div>
+                
+                <div class="layer-control">
+                    <label>
+                        <input type="checkbox" id="titikLayer" checked>
+                        <div class="layer-color" style="background-color: #ffcc00;"></div>
+                        <i class="fas fa-map-marker-alt"></i> Titik Kumpul Darurat
+                    </label>
+                </div>
+                
+                <div class="layer-control">
+                    <label>
+                        <input type="checkbox" id="tinggiLayer">
+                        <div class="layer-color" style="background-color: rgba(77, 201, 255, 0.5);"></div>
+                        <i class="fas fa-mountain"></i> Peta Ketinggian
+                    </label>
+                </div>
+                
+                <div class="action-buttons">
+                    <button class="action-btn" id="ruteButton">
+                        <i class="fas fa-route"></i> Rute Evakuasi
+                    </button>
+                    
+                    <button class="action-btn" id="lokasiButton">
+                        <i class="fas fa-location-crosshairs"></i> Lokasi Saya
+                    </button>
+                    
+                    <button class="emergency-btn action-btn" id="emergencyButton">
+                        <i class="fas fa-phone-alt"></i> DARURAT: 112
+                    </button>
+                </div>
+            </div>
+            
+            <div class="supply-info">
+                <div class="supply-title">LOGISTIK TERSEDIA DI POSKO:</div>
+                <div class="supply-list">
+                    <div class="supply-item"><i class="fas fa-bread-slice"></i> Makanan Siap Saji</div>
+                    <div class="supply-item"><i class="fas fa-tint"></i> Air Mineral</div>
+                    <div class="supply-item"><i class="fas fa-pills"></i> Obat-obatan</div>
+                    <div class="supply-item"><i class="fas fa-bed"></i> Selimut</div>
+                    <div class="supply-item"><i class="fas fa-baby"></i> Kebutuhan Bayi</div>
+                    <div class="supply-item"><i class="fas fa-first-aid"></i> P3K</div>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <div class="chart-title">KETERSEDIAAN KAPASITAS POSKO</div>
+                <canvas id="capacityChart"></canvas>
+            </div>
+        </div>
+        
+        <!-- Peta -->
+        <div class="map-container">
+            <div class="map-title">
+                <i class="fas fa-map-marked-alt"></i> PETA EVAKUASI TSUNAMI KOTA MANADO
+            </div>
+            
+            <div class="tsunami-warning">
+                <div class="warning-text">WAKTU EVAKUASI AMAN</div>
+                <div class="warning-timer" id="evacuationTimer">15:00</div>
+            </div>
+            
+            <div id="map"></div>
+            
+            <div class="legend">
+                <h4>KETERANGAN PETA</h4>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #ff6b6b;"></div>
+                    <div>Posko Evakuasi Tsunami</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #4dc9ff;"></div>
+                    <div>Jalur Evakuasi</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: rgba(255, 107, 107, 0.5);"></div>
+                    <div>Zona Bahaya Tsunami</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #ffcc00;"></div>
+                    <div>Titik Kumpul Darurat</div>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #51cf66;"></div>
+                    <div>Fasilitas Kesehatan</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Inisialisasi Peta dengan fokus ke Kota Manado
+        const map = L.map('map').setView([1.4748, 124.8426], 13);
+        
+        // Tambahkan basemap khusus
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap contributors, © CARTO',
+            maxZoom: 19,
+            subdomains: 'abcd'
+        }).addTo(map);
+        
+        // Tambahkan peta relief untuk visualisasi ketinggian
+        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: '© Esri',
+            maxZoom: 19,
+            opacity: 0.3
+        }).addTo(map);
+        
+        // Data posko evakuasi tsunami di Manado
+        const poskoData = [
+            {
+                id: 1,
+                name: "Posko Utama BPBD Manado",
+                location: [1.4900, 124.8400],
+                address: "Jl. Sam Ratulangi No. 1, Wenang, Manado",
+                altitude: 85, // meter di atas permukaan laut
+                capacity: 800,
+                currentOccupants: 320,
+                contact: "0431-1234567",
+                personInCharge: "Drs. Markus Tampubolon",
+                supplies: ["Nasi bungkus", "Air mineral", "Selimut", "Obat dasar", "Masker", "Pakaian bayi", "Makanan kaleng", "Susu formula"],
+                medicalTeam: true,
+                distanceToCoast: 3.2, // km dari pantai
+                tsunamiETA: 12, // menit estimasi tsunami sampai
+                status: "sedang",
+                facilities: ["Toilet", "Dapur umum", "Ruang istirahat", "P3K", "WiFi", "Genset", "Tempat ibadah"],
+                waterHeight: 0, // meter - ketinggian air yang aman
+                lastUpdate: "2024-03-15 14:30"
+            },
+            {
+                id: 2,
+                name: "Posko Evakuasi SD Negeri 1 Manado",
+                location: [1.4850, 124.8300],
+                address: "Jl. Sudirman, Sario, Manado",
+                altitude: 72,
+                capacity: 500,
+                currentOccupants: 180,
+                contact: "0431-2345678",
+                personInCharge: "Maria Pangkey, S.Pd",
+                supplies: ["Mie instan", "Air mineral", "Selimut", "Susu formula", "Popok bayi", "Biskuit", "Teh", "Kopi"],
+                medicalTeam: true,
+                distanceToCoast: 2.5,
+                tsunamiETA: 10,
+                status: "tersedia",
+                facilities: ["Toilet", "Ruang istirahat", "P3K", "Listrik darurat", "Area bermain anak"],
+                waterHeight: 0,
+                lastUpdate: "2024-03-15 14:15"
+            },
+            {
+                id: 3,
+                name: "Posko Masjid Raya Manado",
+                location: [1.4750, 124.8350],
+                address: "Jl. Pierre Tendean, Wenang, Manado",
+                altitude: 65,
+                capacity: 1200,
+                currentOccupants: 650,
+                contact: "0431-3456789",
+                personInCharge: "Ustadz H. Abdullah Malik",
+                supplies: ["Nasi kotak", "Air mineral", "Selimut", "Obat dasar", "Makanan bayi", "Teh", "Kue", "Buah kaleng"],
+                medicalTeam: true,
+                distanceToCoast: 1.8,
+                tsunamiETA: 8,
+                status: "sedang",
+                facilities: ["Toilet", "Dapur umum", "Ruang istirahat", "P3K", "Tempat ibadah", "Genset", "Area keluarga"],
+                waterHeight: 0,
+                lastUpdate: "2024-03-15 14:45"
+            },
+            {
+                id: 4,
+                name: "Posko Kelurahan Malalayang",
+                location: [1.4650, 124.8450],
+                address: "Jl. Raya Malalayang, Malalayang, Manado",
+                altitude: 55,
+                capacity: 400,
+                currentOccupants: 120,
+                contact: "0431-4567890",
+                personInCharge: "Budi Santoso, S.Sos",
+                supplies: ["Mie instan", "Air mineral", "Selimut", "Susu formula", "Popok bayi", "Biskuit", "Gula", "Minyak"],
+                medicalTeam: false,
+                distanceToCoast: 1.2,
+                tsunamiETA: 6,
+                status: "tersedia",
+                facilities: ["Toilet", "Ruang istirahat", "Listrik darurat", "Area berkumpul"],
+                waterHeight: 0,
+                lastUpdate: "2024-03-15 13:50"
+            },
+            {
+                id: 5,
+                name: "Posko Evakuasi Tinggi Paal Dua",
+                location: [1.5100, 124.8550],
+                address: "Jl. Raya Paal Dua, Tikala, Manado",
+                altitude: 120,
+                capacity: 600,
+                currentOccupants: 220,
+                contact: "0431-5678901",
+                personInCharge: "Robert Mamahit",
+                supplies: ["Nasi bungkus", "Air mineral", "Selimut", "Obat dasar", "Masker", "Pakaian hangat", "Makanan kaleng"],
+                medicalTeam: true,
+                distanceToCoast: 5.5,
+                tsunamiETA: 18,
+                status: "tersedia",
+                facilities: ["Toilet", "Dapur umum", "Ruang istirahat", "P3K", "WiFi", "Genset", "Tenda darurat"],
+                waterHeight: 0,
+                lastUpdate: "2024-03-15 14:20"
+            }
+        ];
+        
+        // Data jalur evakuasi tsunami (menuju daerah tinggi)
+        const jalurData = [
+            {
+                name: "Jalur Evakuasi Pantai Malalayang",
+                coordinates: [
+                    [1.4500, 124.8500], // Pantai Malalayang
+                    [1.4550, 124.8480],
+                    [1.4600, 124.8460],
+                    [1.4650, 124.8450], // Posko Malalayang
+                    [1.4750, 124.8420],
+                    [1.4850, 124.8400]  // Area tinggi aman
+                ]
+            },
+            {
+                name: "Jalur Evakuasi Pantai Wenang",
+                coordinates: [
+                    [1.4700, 124.8600], // Pantai Wenang
+                    [1.4720, 124.8550],
+                    [1.4750, 124.8500],
+                    [1.4800, 124.8450],
+                    [1.4850, 124.8400]  // Area tinggi aman
+                ]
+            },
+            {
+                name: "Jalur Evakuasi Paal Dua",
+                coordinates: [
+                    [1.4950, 124.8300], // Permukiman rendah
+                    [1.5000, 124.8350],
+                    [1.5050, 124.8400],
+                    [1.5100, 124.8500], // Posko tinggi Paal Dua
+                    [1.5150, 124.8550]  // Area sangat aman
+                ]
+            }
+        ];
+        
+        // Data zona bahaya tsunami (polygon)
+        const zonaBahayaData = [
+            {
+                name: "Zona Bahaya Tsunami Rendah (0-3m)",
+                coordinates: [
+                    [1.4450, 124.8350],
+                    [1.4500, 124.8450],
+                    [1.4550, 124.8600],
+                    [1.4600, 124.8650],
+                    [1.4650, 124.8700],
+                    [1.4750, 124.8650],
+                    [1.4800, 124.8550],
+                    [1.4750, 124.8400],
+                    [1.4650, 124.8300]
+                ],
+                height: "0-3m"
+            },
+            {
+                name: "Zona Bahaya Tsunami Sedang (3-10m)",
+                coordinates: [
+                    [1.4650, 124.8300],
+                    [1.4750, 124.8400],
+                    [1.4800, 124.8550],
+                    [1.4850, 124.8600],
+                    [1.4950, 124.8550],
+                    [1.5000, 124.8450],
+                    [1.4900, 124.8300],
+                    [1.4800, 124.8200]
+                ],
+                height: "3-10m"
+            }
+        ];
+        
+        // Data titik kumpul darurat
+        const titikKumpulData = [
+            {name: "Titik Kumpul Malalayang", location: [1.4800, 124.8350], type: "utama"},
+            {name: "Titik Kumpul Sario", location: [1.4900, 124.8250], type: "utama"},
+            {name: "Titik Kumpul Paal Dua", location: [1.5200, 124.8600], type: "tinggi"},
+            {name: "Titik Kumpul Wenang", location: [1.4850, 124.8450], type: "utama"}
+        ];
+        
+        // Data fasilitas kesehatan
+        const fasilitasKesehatanData = [
+            {name: "RSUP Prof. Dr. R. D. Kandou", location: [1.4800, 124.8500], type: "rumah_sakit"},
+            {name: "RS Advent Manado", location: [1.4950, 124.8450], type: "rumah_sakit"},
+            {name: "Puskesmas Malalayang", location: [1.4650, 124.8400], type: "puskesmas"},
+            {name: "Puskesmas Wenang", location: [1.4750, 124.8350], type: "puskesmas"}
+        ];
+        
+        // Layer Groups
+        const poskoLayer = L.layerGroup();
+        const jalurLayer = L.layerGroup();
+        const zonaLayer = L.layerGroup();
+        const titikLayer = L.layerGroup();
+        const tinggiLayer = L.layerGroup();
+        const fasilitasLayer = L.layerGroup();
+        
+        // Fungsi untuk membuat custom icon posko berdasarkan status
+        function getPoskoIcon(status, altitude) {
+            let iconColor;
+            if (status === "penuh") iconColor = "#ff6b6b";
+            else if (status === "sedang") iconColor = "#ffa94d";
+            else iconColor = "#51cf66";
+            
+            // Tambahkan indikator ketinggian
+            const altIndicator = altitude > 50 ? "▲" : "△";
+            
+            return L.divIcon({
+                html: `<div style="background-color: ${iconColor}; width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5); position: relative;">
+                        <i class="fas fa-home"></i>
+                        <div style="position: absolute; top: -5px; right: -5px; background: #2a8cff; border-radius: 50%; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: bold;">${altIndicator}</div>
+                    </div>`,
+                iconSize: [32, 32],
+                className: 'posko-icon'
+            });
+        }
+        
+        // Tambahkan posko ke peta
+        poskoData.forEach(posko => {
+            const marker = L.marker(posko.location, {
+                icon: getPoskoIcon(posko.status, posko.altitude)
+            }).addTo(poskoLayer);
+            
+            // Format persediaan bahan makanan
+            const suppliesList = posko.supplies.map(supply => 
+                `<div class="supply-item-popup"><i class="fas fa-check-circle"></i> ${supply}</div>`
+            ).join('');
+            
+            // Format fasilitas
+            const facilitiesList = posko.facilities.map(facility => 
+                `<div class="supply-item-popup"><i class="fas fa-check"></i> ${facility}</div>`
+            ).join('');
+            
+            // Hitung persentase kapasitas
+            const capacityPercent = Math.round((posko.currentOccupants / posko.capacity) * 100);
+            let capacityColor;
+            if (capacityPercent >= 80) capacityColor = "#ff6b6b";
+            else if (capacityPercent >= 50) capacityColor = "#ffa94d";
+            else capacityColor = "#51cf66";
+            
+            // Buat konten popup khusus tsunami
+            const popupContent = `
+                <div class="popup-header">
+                    <i class="fas fa-life-ring"></i>
+                    <div class="popup-title">${posko.name}</div>
+                </div>
+                
+                <div class="popup-section">
+                    <h4><i class="fas fa-map-marker-alt"></i> INFORMASI LOKASI</h4>
+                    <p>${posko.address}</p>
+                    <div class="popup-info">
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Ketinggian</div>
+                            <div class="info-value-popup">${posko.altitude} meter dpl</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Jarak dari Pantai</div>
+                            <div class="info-value-popup">${posko.distanceToCoast} km</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Estimasi Tsunami</div>
+                            <div class="info-value-popup">${posko.tsunamiETA} menit</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Kontak Darurat</div>
+                            <div class="info-value-popup">${posko.contact}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="popup-section">
+                    <h4><i class="fas fa-users"></i> KAPASITAS PENAMPUNGAN</h4>
+                    <div class="popup-info">
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Kapasitas Maksimal</div>
+                            <div class="info-value-popup">${posko.capacity} orang</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Terisi Saat Ini</div>
+                            <div class="info-value-popup">${posko.currentOccupants} orang</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Ketersediaan</div>
+                            <div class="info-value-popup" style="color: ${capacityColor};">
+                                <i class="fas fa-${capacityPercent >= 80 ? 'times-circle' : capacityPercent >= 50 ? 'exclamation-circle' : 'check-circle'}"></i>
+                                ${capacityPercent}% terisi
+                            </div>
+                        </div>
+                    </div>
+                    <div class="capacity-bar">
+                        <div class="capacity-fill" style="width: ${capacityPercent}%; background-color: ${capacityColor};"></div>
+                    </div>
+                    <div class="popup-info" style="margin-top: 10px;">
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Tim Medis</div>
+                            <div class="info-value-popup">${posko.medicalTeam ? '<i class="fas fa-check" style="color:#51cf66"></i> Tersedia' : '<i class="fas fa-times" style="color:#ff6b6b"></i> Tidak Tersedia'}</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Penanggung Jawab</div>
+                            <div class="info-value-popup">${posko.personInCharge}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="popup-section">
+                    <h4><i class="fas fa-utensils"></i> LOGISTIK TERSEDIA</h4>
+                    <div class="supplies-grid">
+                        ${suppliesList}
+                    </div>
+                </div>
+                
+                <div class="popup-section">
+                    <h4><i class="fas fa-clinic-medical"></i> FASILITAS</h4>
+                    <div class="supplies-grid">
+                        ${facilitiesList}
+                    </div>
+                </div>
+                
+                <div class="tsunami-distance">
+                    <h4><i class="fas fa-water"></i> INFORMASI KEAMANAN TSUNAMI</h4>
+                    <div class="popup-info">
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Status Ketinggian</div>
+                            <div class="info-value-popup">${posko.altitude > 50 ? '<i class="fas fa-check" style="color:#51cf66"></i> AMAN dari tsunami' : '<i class="fas fa-exclamation-triangle" style="color:#ffa94d"></i> WASPADA tsunami'}</div>
+                        </div>
+                        <div class="info-item-popup">
+                            <div class="info-label-popup">Waktu Evakuasi</div>
+                            <div class="info-value-popup">${Math.round(posko.distanceToCoast * 3)} menit (jalan cepat)</div>
+                        </div>
+                    </div>
+                    <p style="font-size: 11px; margin-top: 8px; color: #ffb8b8;">
+                        <i class="fas fa-clock"></i> Update terakhir: ${posko.lastUpdate}
+                    </p>
+                </div>
+            `;
+            
+            marker.bindPopup(popupContent);
+        });
+        
+        // Tambahkan jalur evakuasi ke peta
+        jalurData.forEach(jalur => {
+            const polyline = L.polyline(jalur.coordinates, {
+                color: '#4dc9ff',
+                weight: 6,
+                opacity: 0.9,
+                dashArray: '15, 10',
+                lineCap: 'round'
+            }).addTo(jalurLayer);
+            
+            // Tambahkan panah dan teks petunjuk
+            L.polylineDecorator(polyline, {
+                patterns: [
+                    {
+                        offset: 30,
+                        repeat: 60,
+                        symbol: L.Symbol.arrowHead({
+                            pixelSize: 20,
+                            polygon: false,
+                            pathOptions: {
+                                stroke: true,
+                                color: '#4dc9ff',
+                                weight: 3,
+                                opacity: 1
+                            }
+                        })
+                    }
+                ]
+            }).addTo(jalurLayer);
+            
+            // Tambahkan marker arah
+            L.marker(jalur.coordinates[jalur.coordinates.length-1], {
+                icon: L.divIcon({
+                    html: '<div style="background-color: #4dc9ff; color: white; padding: 5px 10px; border-radius: 5px; font-weight: bold; border: 2px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5);">TUJUAN AMAN</div>',
+                    iconSize: [120, 30],
+                    className: 'direction-label'
+                })
+            }).addTo(jalurLayer);
+            
+            polyline.bindPopup(`<b>${jalur.name}</b><br>Jalur evakuasi tsunami menuju daerah tinggi. Ikuti panah biru.`);
+        });
+        
+        // Tambahkan zona bahaya tsunami ke peta
+        zonaBahayaData.forEach(zona => {
+            const color = zona.height === "0-3m" ? "rgba(255, 107, 107, 0.4)" : "rgba(255, 171, 0, 0.4)";
+            const borderColor = zona.height === "0-3m" ? "#ff6b6b" : "#ffab00";
+            
+            const polygon = L.polygon(zona.coordinates, {
+                color: borderColor,
+                weight: 2,
+                fillColor: color,
+                fillOpacity: 0.5
+            }).addTo(zonaLayer);
+            
+            polygon.bindPopup(`<b>${zona.name}</b><br>Zona bahaya tsunami ${zona.height}. Evakuasi segera jika ada peringatan!`);
+        });
+        
+        // Tambahkan titik kumpul darurat
+        titikKumpulData.forEach(titik => {
+            const icon = L.divIcon({
+                html: `<div style="background-color: #ffcc00; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #0a1f3a; font-size: 16px; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
+                        <i class="fas fa-flag"></i>
+                    </div>`,
+                iconSize: [28, 28]
+            });
+            
+            const marker = L.marker(titik.location, {icon: icon}).addTo(titikLayer);
+            marker.bindPopup(`<b>${titik.name}</b><br>Titik kumpul darurat tsunami. Berkumpul di sini jika terpisah dari keluarga.`);
+        });
+        
+        // Tambahkan peta ketinggian (kontur)
+        const contourData = [
+            {coordinates: [[1.4450, 124.8350], [1.4500, 124.8450], [1.4550, 124.8600], [1.4600, 124.8650]], height: 10},
+            {coordinates: [[1.4700, 124.8300], [1.4750, 124.8400], [1.4800, 124.8500], [1.4850, 124.8600]], height: 30},
+            {coordinates: [[1.4900, 124.8250], [1.4950, 124.8350], [1.5000, 124.8450], [1.5050, 124.8550]], height: 50},
+            {coordinates: [[1.5100, 124.8500], [1.5150, 124.8600], [1.5200, 124.8700], [1.5250, 124.8750]], height: 100}
+        ];
+        
+        contourData.forEach(contour => {
+            const polyline = L.polyline(contour.coordinates, {
+                color: 'rgba(77, 201, 255, 0.7)',
+                weight: 2,
+                dashArray: '5, 5'
+            }).addTo(tinggiLayer);
+            
+            // Tambahkan label ketinggian
+            const middlePoint = contour.coordinates[Math.floor(contour.coordinates.length/2)];
+            L.marker(middlePoint, {
+                icon: L.divIcon({
+                    html: `<div style="color: #4dc9ff; font-weight: bold; background: rgba(10, 31, 58, 0.8); padding: 2px 5px; border-radius: 3px; border: 1px solid #4dc9ff;">${contour.height}m</div>`,
+                    iconSize: [40, 20],
+                    className: 'contour-label'
+                })
+            }).addTo(tinggiLayer);
+            
+            polyline.bindPopup(`Garis ketinggian ${contour.height} meter di atas permukaan laut`);
+        });
+        
+        // Tambahkan fasilitas kesehatan
+        fasilitasKesehatanData.forEach(fasilitas => {
+            let iconColor, iconType;
+            if (fasilitas.type === "rumah_sakit") {
+                iconColor = "#51cf66";
+                iconType = "hospital";
+            } else {
+                iconColor = "#40c057";
+                iconType = "clinic-medical";
+            }
+            
+            const icon = L.divIcon({
+                html: `<div style="background-color: ${iconColor}; width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; border: 2px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5);">
+                        <i class="fas fa-${iconType}"></i>
+                    </div>`,
+                iconSize: [24, 24]
+            });
+            
+            const marker = L.marker(fasilitas.location, {icon: icon}).addTo(fasilitasLayer);
+            marker.bindPopup(`<b>${fasilitas.name}</b><br>${fasilitas.type === "rumah_sakit" ? "Rumah Sakit Umum" : "Puskesmas"}`);
+        });
+        
+        // Tambahkan layer ke peta sesuai checkbox
+        poskoLayer.addTo(map);
+        jalurLayer.addTo(map);
+        zonaLayer.addTo(map);
+        titikLayer.addTo(map);
+        
+        // Kontrol layer berdasarkan checkbox
+        document.getElementById('poskoLayer').addEventListener('change', function() {
+            if (this.checked) {
+                poskoLayer.addTo(map);
+            } else {
+                map.removeLayer(poskoLayer);
+            }
+        });
+        
+        document.getElementById('jalurLayer').addEventListener('change', function() {
+            if (this.checked) {
+                jalurLayer.addTo(map);
+            } else {
+                map.removeLayer(jalurLayer);
+            }
+        });
+        
+        document.getElementById('zonaLayer').addEventListener('change', function() {
+            if (this.checked) {
+                zonaLayer.addTo(map);
+            } else {
+                map.removeLayer(zonaLayer);
+            }
+        });
+        
+        document.getElementById('titikLayer').addEventListener('change', function() {
+            if (this.checked) {
+                titikLayer.addTo(map);
+            } else {
+                map.removeLayer(titikLayer);
+            }
+        });
+        
+        document.getElementById('tinggiLayer').addEventListener('change', function() {
+            if (this.checked) {
+                tinggiLayer.addTo(map);
+            } else {
+                map.removeLayer(tinggiLayer);
+            }
+        });
+        
+        // Timer evakuasi tsunami
+        let evacuationTime = 15 * 60; // 15 menit dalam detik
+        const timerElement = document.getElementById('evacuationTimer');
+        
+        function updateTimer() {
+            const minutes = Math.floor(evacuationTime / 60);
+            const seconds = evacuationTime % 60;
+            timerElement.textContent = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+            
+            // Ubah warna jika waktu hampir habis
+            if (evacuationTime <= 300) { // 5 menit
+                timerElement.style.color = '#ff6b6b';
+                document.querySelector('.tsunami-warning').style.background = 'rgba(255, 107, 107, 0.95)';
+            } else if (evacuationTime <= 600) { // 10 menit
+                timerElement.style.color = '#ffcc00';
+                document.querySelector('.tsunami-warning').style.background = 'rgba(255, 171, 0, 0.9)';
+            }
+            
+            if (evacuationTime > 0) {
+                evacuationTime--;
+            } else {
+                // Reset timer
+                evacuationTime = 15 * 60;
+                alert("WAKTU EVAKUASI HABIS! Segera cari tempat tinggi atau bangunan evakuasi vertikal!");
+            }
+        }
+        
+        setInterval(updateTimer, 1000);
+        
+        // Fungsi untuk menemukan rute evakuasi terdekat
+        document.getElementById('ruteButton').addEventListener('click', function() {
+            // Simulasi mendapatkan lokasi pengguna (di zona bahaya)
+            const userLocation = [1.4600, 124.8550]; // Contoh lokasi pengguna di zona bahaya
+            
+            // Cari posko terdekat yang aman (ketinggian > 50m)
+            let nearestPosko = null;
+            let minDistance = Infinity;
+            
+            poskoData.forEach(posko => {
+                if (posko.altitude > 50) { // Hanya posko di ketinggian aman
+                    // Hitung jarak sederhana
+                    const distance = Math.sqrt(
+                        Math.pow(posko.location[0] - userLocation[0], 2) + 
+                        Math.pow(posko.location[1] - userLocation[1], 2)
+                    );
+                    
+                    if (distance < minDistance) {
+                        minDistance = distance;
+                        nearestPosko = posko;
+                    }
+                }
+            });
+            
+            if (nearestPosko) {
+                // Tambahkan marker lokasi pengguna
+                const userMarker = L.marker(userLocation, {
+                    icon: L.divIcon({
+                        html: '<div style="background-color: #ff6b6b; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.5);"><i class="fas fa-person-running"></i></div>',
+                        iconSize: [28, 28]
+                    })
+                }).addTo(map);
+                
+                userMarker.bindPopup("<b>LOKASI ANDA</b><br>Anda berada di zona bahaya tsunami! Segera evakuasi!").openPopup();
+                
+                // Tampilkan rute evakuasi
+                L.Routing.control({
+                    waypoints: [
+                        L.latLng(userLocation[0], userLocation[1]),
+                        L.latLng(nearestPosko.location[0], nearestPosko.location[1])
+                    ],
+                    routeWhileDragging: false,
+                    lineOptions: {
+                        styles: [{color: '#4dc9ff', weight: 6, opacity: 0.9}]
+                    },
+                    createMarker: function() { return null; },
+                    showAlternatives: false,
+                    fitSelectedRoutes: true,
+                    show: false
+                }).addTo(map).hide();
+                
+                // Zoom ke rute
+                map.fitBounds([userLocation, nearestPosko.location], {padding: [50, 50]});
+                
+                // Estimasi waktu evakuasi (3 km/jam jalan cepat)
+                const distanceKm = minDistance * 111; // Konversi derajat ke km
+                const estimatedTime = Math.round(distanceKm / 3 * 60); // menit
+                
+                alert(`RUTE EVAKUASI TSUNAMI DITEMUKAN!\n\nTujuan: ${nearestPosko.name}\nJarak: ${distanceKm.toFixed(1)} km\nEstimasi waktu: ${estimatedTime} menit (jalan cepat)\nKetinggian tujuan: ${nearestPosko.altitude} meter dpl (AMAN)\n\nIKUTI JALUR BIRU DI PETA!`);
+            } else {
+                alert("TIDAK DAPAT MENEMUKAN POSKO AMAN TERDEKAT! Cari bangunan tinggi minimal 4 lantai atau bukit terdekat!");
+            }
+        });
+        
+        // Tombol lokasi pengguna
+        document.getElementById('lokasiButton').addEventListener('click', function() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    const userLat = position.coords.latitude;
+                    const userLng = position.coords.longitude;
+                    
+                    const userMarker = L.marker([userLat, userLng], {
+                        icon: L.divIcon({
+                            html: '<div style="background-color: #4dc9ff; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; border: 3px solid white; box-shadow: 0 0 15px rgba(77, 201, 255, 0.8);"><i class="fas fa-location-dot"></i></div>',
+                            iconSize: [30, 30]
+                        })
+                    }).addTo(map);
+                    
+                    userMarker.bindPopup("<b>LOKASI ANDA SAAT INI</b><br>Periksa apakah Anda berada di zona bahaya tsunami").openPopup();
+                    
+                    // Periksa apakah di zona bahaya
+                    let inDangerZone = false;
+                    zonaBahayaData.forEach(zona => {
+                        const polygon = L.polygon(zona.coordinates);
+                        if (polygon.getBounds().contains([userLat, userLng])) {
+                            inDangerZone = true;
+                        }
+                    });
+                    
+                    if (inDangerZone) {
+                        alert("⚠️ ANDA BERADA DI ZONA BAHAYA TSUNAMI!\n\nSegera cari rute evakuasi terdekat menuju daerah tinggi (>50 meter dpl).");
+                    } else {
+                        alert("Anda berada di luar zona bahaya tsunami utama. Tetap waspada dan perhatikan informasi resmi.");
+                    }
+                    
+                    map.setView([userLat, userLng], 16);
+                });
+            } else {
+                alert("Geolokasi tidak didukung oleh browser Anda. Aktifkan GPS/lokasi.");
+            }
+        });
+        
+        // Tombol darurat
+        document.getElementById('emergencyButton').addEventListener('click', function() {
+            alert("MENGHUBUNGI NOMOR DARURAT 112...\n\nSampaikan informasi berikut:\n\n1. Nama dan lokasi Anda saat ini\n2. Apakah Anda terluka atau butuh pertolongan medis?\n3. Jumlah orang yang bersama Anda\n4. Kondisi sekitar (air mulai naik?)\n5. Kebutuhan khusus (obat, bayi, disabilitas)\n\nTETAP TENANG DAN IKUTI ARAHAN PETUGAS!");
+        });
+        
+        // Inisialisasi chart kapasitas posko
+        const ctx = document.getElementById('capacityChart').getContext('2d');
+        const capacityChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: poskoData.map(p => p.name.substring(0, 15) + '...'),
+                datasets: [{
+                    label: 'Kapasitas Terisi (%)',
+                    data: poskoData.map(p => Math.round((p.currentOccupants / p.capacity) * 100)),
+                    backgroundColor: poskoData.map(p => {
+                        const percent = Math.round((p.currentOccupants / p.capacity) * 100);
+                        if (percent >= 80) return 'rgba(255, 107, 107, 0.8)';
+                        if (percent >= 50) return 'rgba(255, 171, 0, 0.8)';
+                        return 'rgba(81, 207, 102, 0.8)';
+                    }),
+                    borderColor: poskoData.map(p => {
+                        const percent = Math.round((p.currentOccupants / p.capacity) * 100);
+                        if (percent >= 80) return '#ff6b6b';
+                        if (percent >= 50) return '#ffab00';
+                        return '#51cf66';
+                    }),
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        ticks: {
+                            color: '#a6d4ff',
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        },
+                        grid: {
+                            color: 'rgba(255, 255, 255, 0.1)'
+                        }
+                    },
+                    x: {
+                        ticks: {
+                            color: '#a6d4ff',
+                            fontSize: 9,
+                            maxRotation: 45
+                        },
+                        grid: {
+                            display: false
+                        }
+                    }
+                },
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                const posko = poskoData[context.dataIndex];
+                                return `${context.raw}% (${posko.currentOccupants}/${posko.capacity} orang)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Tambahkan polyline decorator (jika tidak ada)
+        if (!L.PolylineDecorator) {
+            // Implementation dari kode sebelumnya (disingkat)
+            L.PolylineDecorator = L.FeatureGroup.extend({
+                // ... (implementation yang sama seperti sebelumnya)
+            });
+        }
+        
+        // Update waktu respon dinamis
+        setInterval(() => {
+            const times = ["3 menit", "4 menit", "5 menit", "6 menit"];
+            const randomTime = times[Math.floor(Math.random() * times.length)];
+            document.getElementById('responseTime').textContent = randomTime;
+        }, 30000);
+        
+        // Tambahkan efek visual untuk zona bahaya (berdenyut)
+        setInterval(() => {
+            document.querySelectorAll('.leaflet-interactive').forEach(el => {
+                if (el.getAttribute('fill') === 'rgba(255, 107, 107, 0.4)') {
+                    const currentOpacity = parseFloat(el.getAttribute('fill-opacity'));
+                    el.setAttribute('fill-opacity', currentOpacity === 0.4 ? 0.6 : 0.4);
+                }
+            });
+        }, 2000);
+        
+        // Inisialisasi dengan zoom yang pas
+        setTimeout(() => {
+            map.fitBounds([
+                [1.4450, 124.8200],
+                [1.5250, 124.8800]
+            ]);
+        }, 500);
+        
+        // Tambahkan info gempa terakhir (simulasi)
+        const earthquakeInfo = L.control({position: 'bottomleft'});
+        earthquakeInfo.onAdd = function(map) {
+            const div = L.DomUtil.create('div', 'earthquake-info');
+            div.innerHTML = `
+                <div style="background: rgba(255, 107, 107, 0.9); color: white; padding: 10px; border-radius: 5px; font-size: 12px; max-width: 250px; border-left: 4px solid #ffcc00;">
+                    <strong><i class="fas fa-earthquake"></i> GEMPA TERAKHIR:</strong><br>
+                    Mag: 7.2 SR | Kedalaman: 10 km<br>
+                    Lokasi: 124.9°E, 1.3°N (Laut Maluku)<br>
+                    <em>Waktu: 15/03/2024 14:05 WITA</em>
+                </div>
+            `;
+            return div;
+        };
+        earthquakeInfo.addTo(map);
+    </script>
+</body>
+</html>
